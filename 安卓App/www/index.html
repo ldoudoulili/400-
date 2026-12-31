@@ -17,7 +17,6 @@
             color: #1e293b;
             font-size: 15px;
             line-height: 1.5;
-            /* 安全区域 */
             padding-top: env(safe-area-inset-top);
             padding-bottom: env(safe-area-inset-bottom);
         }
@@ -198,6 +197,7 @@
         .btn-export  { background: #059669; color: #fff; }
         .btn-edit    { background: #f59e0b; color: #fff; padding: 6px 12px; font-size: 13px; }
         .btn-del     { background: #dc2626; color: #fff; padding: 6px 12px; font-size: 13px; }
+        .btn-row-sync{ background: #0ea5e9; color: #fff; padding: 6px 12px; font-size: 13px; }
 
         .editing-tip {
             background: #fef3c7;
@@ -208,6 +208,76 @@
             margin-bottom: 12px;
             display: none;
         }
+
+        /* ===== 同步卡片 ===== */
+        .sync-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .sync-user {
+            font-size: 14px;
+            color: #334155;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .sync-user #syncUserText {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            flex-shrink: 0;
+        }
+        .dot.on  { background: #16a34a; }
+        .dot.off { background: #cbd5e1; }
+        .btn-mini {
+            flex: 0 0 auto;
+            padding: 6px 12px;
+            font-size: 13px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #e2e8f0;
+        }
+        .sync-sub {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 10px;
+        }
+        .sync-sub b { color: #ea580c; }
+        .btn-sync {
+            width: 100%;
+            padding: 14px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(37,99,235,0.25);
+        }
+        .btn-sync[disabled] {
+            background: #cbd5e1;
+            box-shadow: none;
+            color: #f8fafc;
+        }
+        .sync-log {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.6;
+            max-height: 120px;
+            overflow-y: auto;
+            display: none;
+            white-space: pre-wrap;
+        }
+        .sync-log.show { display: block; }
 
         /* ===== 筛选栏 ===== */
         .filter-bar { margin-bottom: 10px; }
@@ -263,7 +333,7 @@
             text-align: right;
         }
 
-        /* ===== 记录卡片列表（移动端卡片式） ===== */
+        /* ===== 记录卡片列表 ===== */
         .record-list { display: flex; flex-direction: column; gap: 10px; }
         .record-card {
             background: #f8fafc;
@@ -285,6 +355,7 @@
         .record-time {
             font-size: 12px;
             color: #64748b;
+            white-space: nowrap;
         }
         .record-row {
             font-size: 14px;
@@ -302,6 +373,8 @@
             gap: 8px;
             margin-top: 8px;
             justify-content: flex-end;
+            align-items: center;
+            flex-wrap: wrap;
         }
         .tag-follow {
             display: inline-block;
@@ -312,6 +385,15 @@
             border-radius: 4px;
             margin-left: 6px;
         }
+        .tag-sync {
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            margin-right: auto;
+        }
+        .tag-sync.ok   { background: #dcfce7; color: #15803d; }
+        .tag-sync.pend { background: #f1f5f9; color: #64748b; }
+        .tag-sync.fail { background: #fee2e2; color: #b91c1c; }
         .empty-tip {
             text-align: center;
             color: #94a3b8;
@@ -319,7 +401,7 @@
             font-size: 14px;
         }
 
-        /* ===== 通话记录选择面板（底部弹出） ===== */
+        /* ===== 底部弹出面板 ===== */
         .sheet-mask {
             position: fixed;
             inset: 0;
@@ -334,7 +416,7 @@
             background: #fff;
             border-radius: 16px 16px 0 0;
             z-index: 101;
-            max-height: 75vh;
+            max-height: 85vh;
             display: flex;
             flex-direction: column;
             transform: translateY(100%);
@@ -363,6 +445,22 @@
             flex: 1;
             padding: 8px 0;
         }
+        .sheet-body.pad { padding: 14px 16px 20px; }
+        .acc-tip {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 12px;
+            line-height: 1.6;
+        }
+        .acc-msg {
+            font-size: 13px;
+            margin-top: 10px;
+            display: none;
+        }
+        .acc-msg.show { display: block; }
+        .acc-msg.ok  { color: #15803d; }
+        .acc-msg.err { color: #b91c1c; }
+
         .call-item {
             padding: 12px 16px;
             border-bottom: 1px solid #f1f5f9;
@@ -394,8 +492,9 @@
         .sheet-loading, .sheet-empty {
             text-align: center;
             color: #94a3b8;
-            padding: 30px 0;
+            padding: 30px 20px;
             font-size: 14px;
+            line-height: 1.7;
         }
 
         /* toast */
@@ -434,12 +533,12 @@
                 <div class="stat-label">需跟进(当日)</div>
             </div>
             <div class="stat-card">
-                <div class="stat-num gray" id="statTotal">0</div>
-                <div class="stat-label">累计记录</div>
+                <div class="stat-num gray" id="statPending">0</div>
+                <div class="stat-label">待同步</div>
             </div>
         </div>
 
-        <!-- 从通话记录选择（核心新增） -->
+        <!-- 从通话记录选择 -->
         <button class="pick-call-btn" id="pickCallBtn">📞 从通话记录选择</button>
 
         <!-- 录入表单 -->
@@ -475,6 +574,21 @@
             </div>
         </div>
 
+        <!-- OPS 同步 -->
+        <div class="card">
+            <div class="card-title">同步到 OPS 网页</div>
+            <div class="sync-head">
+                <div class="sync-user">
+                    <span class="dot off" id="syncDot"></span>
+                    <span id="syncUserText">未登录</span>
+                </div>
+                <button class="btn-mini" id="openAccountBtn">账号</button>
+            </div>
+            <div class="sync-sub" id="syncSub">待同步 <b>0</b> 条 · 累计 <span id="syncTotal">0</span> 条</div>
+            <button class="btn-sync" id="syncBtn">⬆ 同步到网页</button>
+            <div class="sync-log" id="syncLog"></div>
+        </div>
+
         <!-- 记录列表 -->
         <div class="card">
             <div class="card-title">记录列表</div>
@@ -503,6 +617,37 @@
         </div>
         <div class="sheet-body" id="sheetBody">
             <div class="sheet-loading">正在加载通话记录…</div>
+        </div>
+    </div>
+
+    <!-- OPS 账号面板 -->
+    <div class="sheet-mask" id="accMask"></div>
+    <div class="sheet" id="accSheet">
+        <div class="sheet-header">
+            <h2>OPS 账号</h2>
+            <button class="sheet-close" id="accClose">×</button>
+        </div>
+        <div class="sheet-body pad">
+            <div class="form-item">
+                <label>用户名</label>
+                <input id="accUser" placeholder="OPS 登录用户名" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="form-item">
+                <label>密码</label>
+                <input type="password" id="accPwd" placeholder="OPS 登录密码" autocomplete="off">
+            </div>
+            <label class="filter-check">
+                <input type="checkbox" id="accRemember" checked> 记住账号密码（下次免输入）
+            </label>
+            <div class="btn-bar">
+                <button class="btn-add" id="accLoginBtn">登录并保存</button>
+                <button class="btn-cancel" id="accLogoutBtn" style="display:none;">退出登录</button>
+            </div>
+            <div class="acc-msg" id="accMsg"></div>
+            <div class="acc-tip">
+                账号只保存在本机 App 里，用你自己的 OPS 账号登录，不会写死任何默认账号。<br>
+                同步对应关系：来电电话 → 来电号码；来电时间 → 来电时间；事件描述 → 用户诉求；处理结论 → 处理结论；勾选"需跟进"的记为「未解决」。
+            </div>
         </div>
     </div>
 
