@@ -176,6 +176,7 @@ function renderList() {
             </div>
             <div class="record-row"><span class="lbl">描述</span>${escapeHtml(item.desc || '')}</div>
             <div class="record-row"><span class="lbl">结论</span>${escapeHtml(item.result || '')}</div>
+            ${(item.syncState === 'failed' && item.syncMsg) ? `<div class="record-sync-msg">同步失败：${escapeHtml(item.syncMsg)}</div>` : ''}
             <div class="record-ops">
                 ${syncTag}
                 ${syncBtn}
@@ -551,6 +552,50 @@ function updateSyncUI() {
     btn.textContent = syncing ? '同步中…' : (pending > 0 ? `⬆ 同步到网页（${pending} 条）` : '⬆ 同步到网页');
 }
 
+/* 推送一批记录：处理网络异常重试、token 失效自动重登 */
+async function pushChunk(chunk) {
+    const build = () => ({
+        token: opsCred ? opsCred.token : '',
+        records: chunk.map(toOpsPayload)
+    });
+
+    const needRelogin = (msg) => /登录已失效|token/i.test(msg || '');
+
+    let payload = build();
+    let data;
+    try {
+        data = await opsPost('/api/call_record/sync', payload, payload.token);
+    } catch (e) {
+        /* 网络层失败：有账号密码就重登一次再试 */
+        if (opsCred && opsCred.username && opsCred.password) {
+            await opsLogin(opsCred.username, opsCred.password, true);
+            payload = build();
+            data = await opsPost('/api/call_record/sync', payload, payload.token);
+        } else {
+            throw e;
+        }
+    }
+
+    /* token 过期：后端返回 code=1 + "登录已失效，请重新登录" */
+    if (data && data.code !== 0 && needRelogin(data.msg)) {
+        if (opsCred && opsCred.username && opsCred.password) {
+            await opsLogin(opsCred.username, opsCred.password, true);
+            payload = build();
+            data = await opsPost('/api/call_record/sync', payload, payload.token);
+        } else {
+            clearCred();
+            openAccSheet();
+            showAccMsg('登录已失效，请重新输入密码登录', 'err');
+            throw new Error('登录已失效，请在“账号”里重新登录');
+        }
+    }
+
+    if (!data || data.code !== 0) {
+        throw new Error((data && data.msg) ? data.msg : '服务器返回错误');
+    }
+    return data;
+}
+
 async function syncRecords(onlyIds) {
     if (syncing) return;
 
@@ -570,33 +615,32 @@ async function syncRecords(onlyIds) {
     setSyncLog('开始同步 ' + targets.length + ' 条记录…', false);
 
     let okCount = 0, failCount = 0;
+    let sumAdded = 0, sumUpdated = 0, sumSkipped = 0;
     const CHUNK = 50;
 
     try {
         for (let i = 0; i < targets.length; i += CHUNK) {
             const chunk = targets.slice(i, i + CHUNK);
-            const payload = {
-                token: opsCred.token,
-                records: chunk.map(toOpsPayload)
-            };
 
             let data;
             try {
-                data = await opsPost('/api/call_record/sync', payload, opsCred.token);
+                data = await pushChunk(chunk);
             } catch (e) {
-                /* 网络或 token 问题：有账号密码时自动重登一次 */
-                if (opsCred && opsCred.username && opsCred.password) {
-                    await opsLogin(opsCred.username, opsCred.password, true);
-                    payload.token = opsCred.token;
-                    data = await opsPost('/api/call_record/sync', payload, opsCred.token);
-                } else {
-                    throw e;
-                }
+                /* 整批失败：把本批标为失败，继续下一批 */
+                chunk.forEach(rec => {
+                    rec.syncState = 'failed';
+                    rec.syncMsg = e.message || '网络异常';
+                    failCount++;
+                });
+                saveRecords();
+                setSyncLog('本批失败：' + (e.message || e), true);
+                if (/登录已失效/.test(e.message || '')) break;
+                continue;
             }
 
-            if (!data || data.code !== 0) {
-                throw new Error((data && data.msg) ? data.msg : '服务器返回错误');
-            }
+            sumAdded   += data.added   || 0;
+            sumUpdated += data.updated || 0;
+            sumSkipped += data.skipped || 0;
 
             const results = data.results || null;
             if (Array.isArray(results) && results.length) {
@@ -628,7 +672,13 @@ async function syncRecords(onlyIds) {
             setSyncLog(`已提交 ${Math.min(i + CHUNK, targets.length)}/${targets.length}`, true);
         }
 
-        setSyncLog(`完成：成功 ${okCount} 条，失败 ${failCount} 条`, true);
+        const detail = [];
+        if (sumAdded)   detail.push(`新增 ${sumAdded}`);
+        if (sumUpdated) detail.push(`更新 ${sumUpdated}`);
+        if (sumSkipped) detail.push(`跳过 ${sumSkipped}`);
+        const detailStr = detail.length ? '（' + detail.join('，') + '）' : '';
+
+        setSyncLog(`完成：成功 ${okCount} 条${detailStr}，失败 ${failCount} 条`, true);
         toast(`同步完成：成功 ${okCount} 条` + (failCount ? `，失败 ${failCount} 条` : ''), 3000);
     } catch (e) {
         setSyncLog('同步中断：' + (e.message || e), true);
